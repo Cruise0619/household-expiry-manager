@@ -1,14 +1,19 @@
 package ohos_app_cangjie_entry.repositories
 
 import std.collection.ArrayList
+import std.collection.HashMap
 import kit.AbilityKit.UIAbilityContext
 import kit.ArkData.*
 import kit.PerformanceAnalysisKit.Hilog
-import ohos.business_exception.BusinessException
+
 import ohos_app_cangjie_entry.models.*
+import ohos_app_cangjie_entry.services.*
 
 public class RdbItemRepository <: IItemRepository {
     private let store: RdbStore
+    private var errorMessage: String = ""
+    public func lastError(): String { errorMessage }
+    public func isAvailable(): Bool { true }
 
     public init(context: UIAbilityContext) {
         let rdb = getRdbStore(context,
@@ -24,10 +29,11 @@ public class RdbItemRepository <: IItemRepository {
         rdb.executeSql("CREATE TABLE IF NOT EXISTS app_meta (" +
             "meta_key TEXT PRIMARY KEY, " +
             "meta_value TEXT NOT NULL)")
-        seedIfNeeded()
+
     }
 
     public func listAll(): ArrayList<HouseholdItem> {
+        errorMessage = ""
         let result = ArrayList<HouseholdItem>()
         try {
             let resultSet = store.querySql(
@@ -50,13 +56,15 @@ public class RdbItemRepository <: IItemRepository {
             } finally {
                 resultSet.close()
             }
-        } catch (e: BusinessException) {
+        } catch (e: Exception) {
+            errorMessage = "读取失败，请重试；当前列表可能不完整"
             Hilog.error(0, "ExpiryKeeper", "查询药品数据失败: ${e.message}")
         }
-        result
+        orderedItems(result)
     }
 
     public func insert(item: HouseholdItem): Bool {
+        if (!validate(item)) { return false }
         try {
             store.executeSql(
                 "INSERT INTO household_items " +
@@ -66,74 +74,56 @@ public class RdbItemRepository <: IItemRepository {
                     RelationalStoreValueType.StringValue(item.name),
                     RelationalStoreValueType.StringValue(item.category),
                     RelationalStoreValueType.StringValue(item.quantity),
-                    RelationalStoreValueType.StringValue(item.expiryDate),
-                    RelationalStoreValueType.StringValue(item.status)
+                    RelationalStoreValueType.StringValue(ExpirationService().normalizeDate(item.expiryDate)),
+                    RelationalStoreValueType.StringValue(ExpirationService().statusForDate(item.expiryDate, ExpirationService().today()))
                 ])
             return true
-        } catch (e: BusinessException) {
+        } catch (e: Exception) {
+            errorMessage = "保存失败，数据未写入，请重试"
             Hilog.error(0, "ExpiryKeeper", "保存药品数据失败: ${e.message}")
             return false
         }
     }
 
     public func remove(id: Int64): Bool {
+        errorMessage = ""
         try {
-            store.executeSql("DELETE FROM household_items WHERE id = ?",
-                bindArgs: [RelationalStoreValueType.Integer(id)])
+            store.delete(RdbPredicates("household_items").equalTo("id", RelationalStoreValueType.Integer(id)))
             return true
-        } catch (e: BusinessException) {
+        } catch (e: Exception) {
+            errorMessage = "删除失败，请重试"
             Hilog.error(0, "ExpiryKeeper", "删除药品数据失败: ${e.message}")
             return false
         }
     }
 
-    private func seedIfNeeded(): Unit {
-        var seeded = false
-        try {
-            let resultSet = store.querySql(
-                "SELECT meta_key FROM app_meta WHERE meta_key = ?",
-                bindArgs: [RelationalStoreValueType.StringValue("seed_v1")])
-            try {
-                seeded = resultSet.rowCount > 0
-            } finally {
-                resultSet.close()
-            }
-        } catch (e: BusinessException) {
-            seeded = false
-        }
-        if (seeded) { return }
-
-        try {
-            store.beginTransaction()
-            insertSeed(1, "儿童退烧药", "退烧止痛", "1 盒", "2026-10-18", "已过期")
-            insertSeed(2, "复方感冒灵", "感冒用药", "2 盒", "2026-10-25", "3 天后到期")
-            insertSeed(3, "碘伏消毒液", "外用药", "1 瓶", "2026-11-12", "21 天后到期")
-            insertSeed(4, "医用创可贴", "医疗用品", "12 片", "2027-06-30", "状态良好")
-            store.executeSql(
-                "INSERT INTO app_meta (meta_key, meta_value) VALUES (?, ?)",
-                bindArgs: [
-                    RelationalStoreValueType.StringValue("seed_v1"),
-                    RelationalStoreValueType.StringValue("1")
-                ])
-            store.commit()
-        } catch (e: BusinessException) {
-            store.rollBack()
-            throw e
-        }
+    private func validate(item: HouseholdItem): Bool {
+        errorMessage = ItemRules().validationMessage(item.name, item.category, item.quantity, item.expiryDate)
+        errorMessage.isEmpty()
     }
 
-    private func insertSeed(id: Int64, name: String, category: String, quantity: String,
-        expiryDate: String, status: String): Unit {
-        store.executeSql(
-            "INSERT INTO household_items " +
-            "(id, name, category, quantity, expiry_date, status) VALUES (?, ?, ?, ?, ?, ?)",
-            bindArgs: [
-                RelationalStoreValueType.Integer(id),
-                RelationalStoreValueType.StringValue(name),
-                RelationalStoreValueType.StringValue(category),
-                RelationalStoreValueType.StringValue(quantity),
-                RelationalStoreValueType.StringValue(expiryDate),
-                RelationalStoreValueType.StringValue(status)
-            ])
+    public func update(item: HouseholdItem): Bool {
+        if (!validate(item)) { return false }
+        try {
+            let values = HashMap<String, RelationalStoreValueType>()
+            values.add("name", RelationalStoreValueType.StringValue(item.name.trimAscii()))
+            values.add("category", RelationalStoreValueType.StringValue(item.category.trimAscii()))
+            values.add("quantity", RelationalStoreValueType.StringValue(item.quantity.trimAscii()))
+            values.add("expiry_date", RelationalStoreValueType.StringValue(ExpirationService().normalizeDate(item.expiryDate)))
+            values.add("status", RelationalStoreValueType.StringValue(ExpirationService().statusForDate(item.expiryDate, ExpirationService().today())))
+            let changed = store.update(values, RdbPredicates("household_items").equalTo("id", RelationalStoreValueType.Integer(item.id)))
+            if (changed != 1) {
+                errorMessage = "药品记录已不存在，请刷新列表"
+                return false
+            }
+            true
+        } catch (e: Exception) {
+            errorMessage = "修改失败，原数据未改变，请重试"
+            Hilog.error(0, "ExpiryKeeper", "修改药品失败: ${e.message}")
+            false
+        }
     }
 }
+
+
+

@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "从系统相册选择头像照片"
+    },
+    {
+      "name": "AvatarPickerAbility_desc",
+      "value": "从系统相册选择一张头像照片"
+    },
+    {
+      "name": "AvatarPickerAbility_label",
+      "value": "选择头像"
+    }
+  ]
+}

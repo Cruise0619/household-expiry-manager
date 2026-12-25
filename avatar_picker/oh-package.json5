@@ -1,0 +1,9 @@
+{
+  "name": "avatar_picker",
+  "version": "1.0.0",
+  "description": "System photo selection helper for the profile avatar",
+  "main": "",
+  "author": "Cangjie Cup Team",
+  "license": "MIT",
+  "dependencies": {}
+}

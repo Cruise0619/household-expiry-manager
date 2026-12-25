@@ -1,0 +1,27 @@
+{
+  "module": {
+    "name": "avatar_picker",
+    "type": "feature",
+    "description": "$string:module_desc",
+    "mainElement": "AvatarPickerAbility",
+    "deviceTypes": [
+      "phone"
+    ],
+    "deliveryWithInstall": true,
+    "installationFree": false,
+    "pages": "$profile:main_pages",
+    "abilities": [
+      {
+        "name": "AvatarPickerAbility",
+        "srcEntry": "./ets/entryability/AvatarPickerAbility.ets",
+        "description": "$string:AvatarPickerAbility_desc",
+        "label": "$string:AvatarPickerAbility_label",
+        "startWindowIcon": "$media:startIcon",
+        "startWindowBackground": "$color:start_window_background",
+        "exported": true,
+        "launchType": "singleton",
+        "process": ":avatar_picker"
+      }
+    ]
+  }
+}
