@@ -3,7 +3,6 @@ package ohos_app_cangjie_entry.services
 import kit.AbilityKit.*
 import kit.ArkData.*
 import kit.PerformanceAnalysisKit.Hilog
-import ohos.business_exception.BusinessException
 
 public class UserProfile {
     public var nickname: String
@@ -57,17 +56,29 @@ private class ProfileStore {
         UserProfile(cached.nickname, cached.gender, cached.height, cached.weight, cached.avatar)
     }
 
-    public func save(profile: UserProfile): Bool {
-        try {
+    private func write(profile: UserProfile): Unit {
             preferences.put("nickname", PreferencesValueType.StringData(profile.nickname))
             preferences.put("gender", PreferencesValueType.StringData(profile.gender))
             preferences.put("height", PreferencesValueType.StringData(profile.height))
             preferences.put("weight", PreferencesValueType.StringData(profile.weight))
             preferences.put("avatar", PreferencesValueType.StringData(profile.avatar))
             preferences.flush()
-            cached = profile
+    }
+
+    public func save(profile: UserProfile): Bool {
+        try {
+            write(profile)
+            cached = UserProfile(profile.nickname, profile.gender, profile.height, profile.weight, profile.avatar)
             true
-        } catch (e: BusinessException) {
+        } catch (e: Exception) {
+            // Preferences.put mutates its process cache before flush. Restore
+            // the last committed profile so a later flush cannot persist a
+            // partially saved edit after the UI has reported failure.
+            try {
+                write(cached)
+            } catch (rollbackError: Exception) {
+                Hilog.error(0, "ExpiryKeeper", "恢复个人资料失败: ${rollbackError.message}")
+            }
             Hilog.error(0, "ExpiryKeeper", "保存个人资料失败: ${e.message}")
             false
         }
@@ -97,7 +108,9 @@ public func currentProfile(): UserProfile {
 
 public func saveCurrentProfile(profile: UserProfile): Bool {
     if (let Some(store) <- profileStore) {
-        return store.save(profile)
+        let saved = store.save(profile)
+        profileStoreErrorMessage = if (saved) { "" } else { "个人资料保存失败，请重试" }
+        return saved
     }
     false
 }

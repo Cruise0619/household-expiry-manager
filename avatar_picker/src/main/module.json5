@@ -2,6 +2,7 @@
   "module": {
     "name": "avatar_picker",
     "type": "feature",
+    "isolationMode": "isolationFirst",
     "description": "$string:module_desc",
     "mainElement": "AvatarPickerAbility",
     "deviceTypes": [
@@ -12,13 +13,25 @@
     "pages": "$profile:main_pages",
     "abilities": [
       {
+        "name": "MedicineCaptureAbility",
+        "srcEntry": "./ets/entryability/MedicineCaptureAbility.ets",
+        "label": "$string:AvatarPickerAbility_label",
+        "startWindowIcon": "$media:startIcon",
+        "startWindowBackground": "$color:start_window_background",
+        "exported": false,
+        "isolationProcess": true,
+        "launchType": "singleton",
+        "process": ":medicine_capture"
+      },
+      {
         "name": "AvatarPickerAbility",
         "srcEntry": "./ets/entryability/AvatarPickerAbility.ets",
         "description": "$string:AvatarPickerAbility_desc",
         "label": "$string:AvatarPickerAbility_label",
         "startWindowIcon": "$media:startIcon",
         "startWindowBackground": "$color:start_window_background",
-        "exported": true,
+        "exported": false,
+        "isolationProcess": true,
         "launchType": "singleton",
         "process": ":avatar_picker"
       }

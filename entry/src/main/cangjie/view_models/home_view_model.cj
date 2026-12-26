@@ -57,7 +57,7 @@ public class HomeViewModel {
     @Publish public var itemName: String = ""
     @Publish public var category: String = "其他药品"
     @Publish public var quantity: String = "1 盒"
-    @Publish public var expiryDate: String = ExpirationService().today()
+    @Publish public var expiryDate: String = ""
     @Publish public var quantityAmount: String = "1"
     @Publish public var quantityUnit: String = "盒"
     @Publish public var amountOptions: Array<String> = [
@@ -170,6 +170,11 @@ public class HomeViewModel {
         confirmRecognition(false)
     }
 
+    public func enterExpiryDate(value: String): Unit {
+        expiryDate = value
+        confirmRecognition(false)
+    }
+
     public func expiryDateTime(): DateTime { expiration.dateTimeFor(expiryDate) }
 
     public func chooseQuantityAmount(value: String): Unit {
@@ -240,6 +245,7 @@ public class HomeViewModel {
         height = saved.height
         weight = saved.weight
         avatarSymbol = saved.avatar
+        cleanupProfileAvatars(saved.avatar)
     }
 
     public func chooseProfileAvatar(value: String): Unit {
@@ -331,6 +337,7 @@ public class HomeViewModel {
         height = height.trimAscii()
         weight = weight.trimAscii()
         if (saveCurrentProfile(UserProfile(name, gender, height, weight, avatarSymbol))) {
+            cleanupProfileAvatars(avatarSymbol)
             profileMessage = "个人资料已保存"
         } else {
             let reason = profileStorageError()
@@ -348,6 +355,7 @@ public class HomeViewModel {
     }
 
     private func resetRecognition(): Unit {
+        releaseMedicinePreview()
         photoState = "拍清药品名称与有效期，也可以直接手动录入"
         photoReady = false
         photoUri = ""
@@ -367,7 +375,7 @@ public class HomeViewModel {
         quantityUnit = "盒"
         amountOptions = defaultQuantityAmounts
         unitOptions = defaultQuantityUnits
-        expiryDate = expiration.today()
+        expiryDate = ""
         saveMessage = ""
         resetRecognition()
     }
@@ -400,7 +408,7 @@ public class HomeViewModel {
             if (editingId == id) {
                 editingId = -1
                 itemName = ""
-                expiryDate = expiration.today()
+                expiryDate = ""
                 category = "其他药品"
                 quantity = "1 盒"
                 quantityAmount = "1"
@@ -468,14 +476,16 @@ public class HomeViewModel {
     private func capture(fromAlbum: Bool): Unit {
         if (captureBusy || isBusy) { return }
         captureBusy = true
+        recognitionConfirmed = false
         saveMessage = ""
         photoState = "请完成照片选择，随后在本机识别文字…"
         captureMedicinePhoto(fromAlbum, { result =>
             captureBusy = false
             photoState = result.message
             if (result.status == "success") {
-                if (result.name != "") { itemName = result.name }
-                if (result.expiryDate != "") { expiryDate = result.expiryDate }
+                // A new photo is a new draft. Never combine fields from different packages.
+                itemName = result.name
+                expiryDate = result.expiryDate
                 photoUri = result.imageUri
                 photoReady = true
                 recognitionText = result.rawText
@@ -484,7 +494,8 @@ public class HomeViewModel {
                 recognitionConfirmed = false
             } else if (result.status != "cancelled") {
                 recognitionWarning = result.message
-                if (result.imageUri != "") { photoUri = result.imageUri }
+                // Preserve the complete previous draft on failure, including its image.
+                // The failed image must never be shown beside a different medicine's fields.
             }
         })
     }

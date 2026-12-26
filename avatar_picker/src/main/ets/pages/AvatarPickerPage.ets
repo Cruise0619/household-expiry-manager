@@ -2,6 +2,7 @@ import { common } from '@kit.AbilityKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { util } from '@kit.ArkTS';
 
 @Entry
 @Component
@@ -56,7 +57,8 @@ struct AvatarPickerPage {
 
       // Use the application-level sandbox so the Cangjie entry module can read
       // the same private file after the picker ability finishes.
-      const dest = context.getApplicationContext().filesDir + '/profile_avatar.' + this.imageExtension(uri);
+      const dest = context.createModuleContext('entry').filesDir + '/profile_avatar_' +
+        util.generateRandomUUID(true) + '.' + this.imageExtension(uri);
       const source = fs.openSync(uri, fs.OpenMode.READ_ONLY);
       try {
         fs.copyFileSync(source.fd, dest);
@@ -108,3 +110,4 @@ struct AvatarPickerPage {
     .backgroundColor('#F3F5EF')
   }
 }
+

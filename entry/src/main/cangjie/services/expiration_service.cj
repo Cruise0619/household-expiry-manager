@@ -47,6 +47,7 @@ public class ExpirationService <: IExpirationService {
             }
             index += 1
         }
+        if (value.size > 2) { return -1 }
         number(value)
     }
 

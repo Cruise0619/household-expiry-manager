@@ -71,9 +71,9 @@ public class RdbItemRepository <: IItemRepository {
                 "(id, name, category, quantity, expiry_date, status) VALUES (?, ?, ?, ?, ?, ?)",
                 bindArgs: [
                     RelationalStoreValueType.Integer(item.id),
-                    RelationalStoreValueType.StringValue(item.name),
-                    RelationalStoreValueType.StringValue(item.category),
-                    RelationalStoreValueType.StringValue(item.quantity),
+                    RelationalStoreValueType.StringValue(item.name.trimAscii()),
+                    RelationalStoreValueType.StringValue(item.category.trimAscii()),
+                    RelationalStoreValueType.StringValue(item.quantity.trimAscii()),
                     RelationalStoreValueType.StringValue(ExpirationService().normalizeDate(item.expiryDate)),
                     RelationalStoreValueType.StringValue(ExpirationService().statusForDate(item.expiryDate, ExpirationService().today()))
                 ])
@@ -88,7 +88,11 @@ public class RdbItemRepository <: IItemRepository {
     public func remove(id: Int64): Bool {
         errorMessage = ""
         try {
-            store.delete(RdbPredicates("household_items").equalTo("id", RelationalStoreValueType.Integer(id)))
+            let changed = store.delete(RdbPredicates("household_items").equalTo("id", RelationalStoreValueType.Integer(id)))
+            if (changed != 1) {
+                errorMessage = "药品记录已不存在，请刷新列表"
+                return false
+            }
             return true
         } catch (e: Exception) {
             errorMessage = "删除失败，请重试"

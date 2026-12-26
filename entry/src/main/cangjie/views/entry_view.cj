@@ -12,6 +12,7 @@ import std.time.Month
 public class EntryView {
     @State var viewModel: HomeViewModel = HomeViewModel()
     @State var tabIndex: Int32 = 0
+    @State var datePickerOpen: Bool = false
     let tabsController: TabsController = TabsController()
 
     protected override func aboutToAppear(): Unit {
@@ -262,23 +263,29 @@ public class EntryView {
                         .height(150).width(100.percent).backgroundColor(Color(0xF1F5EF)).borderRadius(12)
                         .onChange({ value: String, _: UInt32 => viewModel.chooseFormCategory(value) })
                     Text("有效期至 *").fontSize(13).fontColor(Color(0x38584B)).width(100.percent)
-                    Text(viewModel.expiryDate).fontSize(18).fontWeight(FontWeight.Bold).fontColor(Color(0x176B55))
-                        .width(100.percent)
+                    TextInput(text: viewModel.expiryDate, placeholder: "请填写有效期，如 2027-08-31")
+                        .height(48).backgroundColor(Color(0xF1F5EF)).borderRadius(12)
+                        .onChange({ value: String => viewModel.enterExpiryDate(value) })
+                    Button(if (datePickerOpen) { "收起日期选择器" } else { "滚动选择日期" })
+                        .height(40).fontSize(13).backgroundColor(Color(0xE5EDE8)).fontColor(Color(0x38584B))
+                        .onClick({ _ => datePickerOpen = !datePickerOpen })
+                    if (datePickerOpen) {
                     DatePicker(
                         start: DateTime.of(year: 2000, month: Month.of(1), dayOfMonth: 1),
                         end: DateTime.of(year: 2100, month: Month.of(12), dayOfMonth: 31),
                         selected: viewModel.expiryDateTime()
                     ).lunar(false).height(170).width(100.percent).backgroundColor(Color(0xF1F5EF)).borderRadius(12)
                         .onDateChange({ value => viewModel.chooseExpiryDate(value.year, value.month.toInteger(), value.dayOfMonth) })
+                    }
                     Text("上下滑动选择有效期，不要误填生产日期。仅标注年月时，请先核对包装说明；状态会根据日期自动计算。")
                         .fontSize(12).fontColor(Color(0x61766B)).width(100.percent)
                     Text("数量与单位 *").fontSize(13).fontColor(Color(0x38584B)).width(100.percent)
                     Row(space: 10) {
                         Column(space: 4) {
                             Text("数量").fontSize(12).fontColor(Color(0x61766B)).width(100.percent)
-                            TextPicker(range: viewModel.amountOptions, selected: viewModel.amountIndex())
-                                .height(150).width(100.percent).backgroundColor(Color(0xF1F5EF)).borderRadius(12)
-                                .onChange({ value: String, _: UInt32 => viewModel.chooseQuantityAmount(value) })
+                            TextInput(text: viewModel.quantityAmount, placeholder: "例如 7 或 0.5")
+                                .height(48).width(100.percent).backgroundColor(Color(0xF1F5EF)).borderRadius(12)
+                                .onChange({ value: String => viewModel.chooseQuantityAmount(value) })
                         }.layoutWeight(1)
                         Column(space: 4) {
                             Text("单位").fontSize(12).fontColor(Color(0x61766B)).width(100.percent)
@@ -546,4 +553,3 @@ public class EntryView {
         }.width(100.percent).height(100.percent).backgroundColor(Color(0xF3F5EF))
     }
 }
-

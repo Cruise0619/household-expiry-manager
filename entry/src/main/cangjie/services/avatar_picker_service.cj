@@ -1,6 +1,5 @@
 package ohos_app_cangjie_entry.services
 
-import std.collection.{ArrayList, HashMap}
 import kit.AbilityKit.*
 import kit.CoreFileKit.*
 import ohos.business_exception.BusinessException
@@ -15,88 +14,73 @@ private var avatarPickerContext: ?UIAbilityContext = None
 
 public func initializeAvatarPicker(context: UIAbilityContext): Unit {
     avatarPickerContext = context
+    cleanupProfileAvatars(currentProfile().avatar)
 }
 
-private func collectAvatarUris(value: WantValueType, uris: ArrayList<String>): Unit {
-    match (value) {
-        case WantValueType.StringValue(text) =>
-            if (!text.isEmpty()) { uris.add(text) }
-        case WantValueType.ArrayValue(items) =>
-            for (item in items) { collectAvatarUris(item, uris) }
-        case _ => ()
+public func cleanupProfileAvatars(draftUri: String): Unit {
+    if (let Some(context) <- avatarPickerContext) {
+        let savedUri = currentProfile().avatar
+        try {
+            for (name in FileIo.listFile(context.filesDir)) {
+                if (name.startsWith("profile_avatar_") && !name.contains("/")) {
+                    let path = context.filesDir + "/" + name
+                    let uri = getUriFromPath(path)
+                    if (uri != savedUri && uri != draftUri) {
+                        try { FileIo.unlink(path) } catch (_: Exception) {}
+                    }
+                }
+            }
+        } catch (_: Exception) {}
     }
 }
 
-private func avatarUris(want: Want): Array<String> {
-    let uris = ArrayList<String>()
-    if (let Some(value) <- want.parameters.get("select-item-list")) {
-        collectAvatarUris(value, uris)
+private func selectedAvatarPath(want: Want, context: UIAbilityContext): String {
+    if (let Some(value) <- want.parameters.get("avatarPath")) {
+        match (value) {
+            case WantValueType.StringValue(path) =>
+                // Accept only this app's private, uniquely named picker output.
+                let prefix = context.filesDir + "/profile_avatar_"
+                if (!path.startsWith(prefix) || path.contains("..") || path.contains("\\")) { return "" }
+                let name = path.split("/")
+                let fileName = name[name.size - 1]
+                if (path != context.filesDir + "/" + fileName) { return "" }
+                let file = FileIo.open(path)
+                FileIo.close(file)
+                return getUriFromPath(path)
+            case _ => ()
+        }
     }
-    uris.toArray()
-}
-
-private func avatarExtension(uri: String): String {
-    let clean = uri.split("?")[0].split("#")[0].toAsciiLower()
-    if (clean.endsWith(".png")) { return "png" }
-    if (clean.endsWith(".webp")) { return "webp" }
-    if (clean.endsWith(".gif")) { return "gif" }
-    if (clean.endsWith(".bmp")) { return "bmp" }
-    if (clean.endsWith(".heic")) { return "heic" }
-    if (clean.endsWith(".jpeg")) { return "jpeg" }
-    "jpg"
-}
-
-private func copyAvatar(context: UIAbilityContext, sourceUri: String): String {
-    let dest = context.filesDir + "/profile_avatar." + avatarExtension(sourceUri)
-    let source = FileIo.open(sourceUri)
-    try {
-        FileIo.copyFile(source.fd, dest)
-    } finally {
-        FileIo.close(source)
-    }
-    getUriFromPath(dest)
+    ""
 }
 
 public func pickAvatarFromGallery(callback: (AvatarPickerResult) -> Unit): Unit {
     let result = AvatarPickerResult()
     if (let Some(context) <- avatarPickerContext) {
         try {
-            // This is the public action used by the system media picker. It
-            // opens the gallery directly, without needing an ArkTS page.
-            let parameters = HashMap<String, WantValueType>()
-            parameters.add("uri", WantValueType.StringValue("singleselect"))
-            parameters.add("filterMediaType", WantValueType.StringValue("FILTER_MEDIA_TYPE_IMAGE"))
-            parameters.add("maxSelectCount", WantValueType.Int64Value(1))
-            let want = Want(
-                bundleName: "com.huawei.hmos.photos",
-                abilityName: "com.huawei.hmos.photos.MainAbility",
-                moduleName: "phone_photos",
-                action: "ohos.want.action.photoPicker",
-                dataType: "singleselect",
-                parameters: parameters)
+            let want = Want(bundleName: "com.cangjiecup.expirykeeper",
+                abilityName: "AvatarPickerAbility", moduleName: "avatar_picker")
             context.startAbilityForResult(want, { err: ?BusinessException, data: ?AbilityResult =>
                 if (let Some(error) <- err) {
-                    result.status = "failed"
                     result.message = "无法打开系统相册（${error.code}），请稍后重试"
                 } else if (let Some(payload) <- data) {
-                    if (payload.resultCode != 0) {
+                    if (payload.resultCode == 1) {
                         result.status = "cancelled"
                         result.message = "已取消选择头像"
-                    } else {
-                        let uris = avatarUris(payload.want)
-                        if (uris.isEmpty()) {
-                            result.status = "failed"
-                            result.message = "没有取得所选照片，请重试"
-                        } else {
-                            try {
-                                result.avatarUri = copyAvatar(context, uris[0])
+                    } else if (payload.resultCode == 0) {
+                        try {
+                            result.avatarUri = selectedAvatarPath(payload.want, context)
+                            if (!result.avatarUri.isEmpty()) {
                                 result.status = "success"
                                 result.message = "头像已选择，请点击保存个人资料"
-                            } catch (_: Exception) {
-                                result.status = "failed"
-                                result.message = "照片无法读取，请换一张重试"
+                                cleanupProfileAvatars(result.avatarUri)
+                            } else {
+                                result.message = "没有取得所选照片，请重试"
                             }
+                        } catch (_: Exception) {
+                            result.message = "照片无法读取，请换一张重试"
                         }
+                    } else {
+                        result.message = "头像选择失败，请重试"
                     }
                 } else {
                     result.status = "cancelled"
@@ -104,8 +88,7 @@ public func pickAvatarFromGallery(callback: (AvatarPickerResult) -> Unit): Unit 
                 }
                 callback(result)
             })
-        } catch (e: BusinessException) {
-            result.status = "failed"
+        } catch (_: Exception) {
             result.message = "无法打开系统相册，请稍后重试"
             callback(result)
         }
@@ -114,3 +97,4 @@ public func pickAvatarFromGallery(callback: (AvatarPickerResult) -> Unit): Unit 
         callback(result)
     }
 }
+

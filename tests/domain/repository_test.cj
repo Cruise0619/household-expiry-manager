@@ -21,6 +21,19 @@ main(): Int64 {
     check(result[2].expiryDate == "2027-02-01", "legacy date normalized")
     check(result[1].status != "旧状态", "stored status ignored")
     check(items[0].id == 4, "input snapshot unmodified")
+    check(orderedItems(ArrayList<HouseholdItem>()).isEmpty(), "empty repository ordering")
+    let legacy = ArrayList<HouseholdItem>([
+        HouseholdItem(8, "english", "其他", "1 盒", "2027-December-1", "旧状态"),
+        HouseholdItem(7, "numeric", "其他", "1 盒", "2027-12-01", "旧状态"),
+        HouseholdItem(6, "broken", "其他", "1 盒", "", "状态良好"),
+        HouseholdItem(5, "broken", "其他", "1 盒", "bad", "状态良好")
+    ])
+    let legacyResult = orderedItems(legacy)
+    check(legacyResult[0].id == 5 && legacyResult[1].id == 6, "invalid dates ordered by id")
+    check(legacyResult[2].id == 7 && legacyResult[3].id == 8, "English legacy dates ordered canonically")
+    check(legacyResult[3].expiryDate == "2027-12-01", "English legacy date normalized")
+    check(legacy[0].expiryDate == "2027-December-1" && legacy[0].status == "旧状态", "normalization preserves input fields")
+    check(normalizedItem(items[0], "2027-12-01").status == "今天到期", "status derives from supplied current day")
     let repository = UnavailableItemRepository("storage failure")
     check(!repository.isAvailable() && repository.lastError() == "storage failure", "initialization failure observable")
     check(!repository.insert(items[0]), "failed storage rejects inserts")

@@ -17,17 +17,18 @@ public func extractMedicineText(raw: String): MedicineTextDraft {
     var nameConflict = false
     var dateConflict = false
     var incompleteDate = false
-    for (original in raw.split("\n")) {
-        let line = original.trimAscii().replace("【", "").replace("】", ":")
+    for (original in raw.replace("\r\n", "\n").replace("\r", "\n").split("\n")) {
+        let line = original.replace("　", " ").trimAscii().replace("【", "").replace("】", ":").replace("：", ":")
         for (label in ["通用名称", "药品名称", "品名"]) {
             let candidate = afterMedicineLabel(line, label)
-            if (candidate != "" && candidate.size <= 180) {
+            if (candidate != "" && candidate.size <= 180 && !candidate.contains(":") &&
+                !candidate.contains("生产日期") && !candidate.contains("有效期") && !candidate.contains("规格")) {
                 if (result.name != "" && result.name != candidate) { nameConflict = true }
                 result.name = candidate
             }
         }
-        for (label in ["有效期至", "有效期截止", "失效日期", "到期日期", "EXP:", "EXP："]) {
-            let candidate = afterMedicineLabel(line, label)
+        for (label in ["有效期至", "有效期截止", "失效日期", "到期日期", "exp:", "exp "]) {
+            let candidate = afterMedicineLabel(line.toAsciiLower(), label)
             if (candidate == "") { continue }
             let cleaned = candidate.replace("年", "-").replace("月", "-").replace("日", "")
                 .replace(".", "-").replace("/", "-").trimAscii()
