@@ -24,6 +24,33 @@ main(): Int64 {
     checkText("有效期至:03/04/2028", "", "", "ambiguous locale date")
     checkText("通用名称:甲\n通用名称:甲\n有效期至:2028-2-29\n有效期至:2028-02-29", "甲", "2028-02-29", "duplicate evidence")
     checkText("", "", "", "empty OCR")
+    checkDates("生产日期:2026年8月31日\n有效期至:2028/08/31", "2026-08-31", "2028-08-31")
+    checkDates("MFG:20260831\nEXP:20280831", "2026-08-31", "2028-08-31")
+    checkDates("生产时间:2026.08.31\n过期日期:2028-08-31", "2026-08-31", "2028-08-31")
+    checkDates("生产日期:2026-08\n有效期至:2028-08-31", "", "2028-08-31")
+    checkDates("生产日期:2026-02-30", "", "")
+    checkDates("生产日期:2026-08-31\n生产日期:2026-09-01", "", "")
+    checkDates("生产日期:2029-08-31\n有效期至:2028-08-31", "", "")
+    checkDates("批号:20260831\n有效期:24个月", "", "")
+    checkDates("MFG 2026-08-31\nEXP 2028-08", "2026-08-31", "")
+    let rules = ItemRules()
+    if (rules.validationMessage("药品", "其他药品", "1 盒", "2028-08-31", productionDate: "2029-01-01") == "") {
+        throw Exception("Reversed dates accepted")
+    }
+    if (rules.validationMessage("药品", "其他药品", "1 盒", "2028-08-31", productionDate: "2026-02-30") == "") {
+        throw Exception("Invalid production date accepted")
+    }
+    if (rules.validationMessage("药品", "其他药品", "1 盒", "2028-08-31", productionDate: "2026-08-31") != "") {
+        throw Exception("Valid production date rejected")
+    }
     println("OCR parser regression tests passed")
     0
+}
+
+func checkDates(raw: String, produced: String, expires: String): Unit {
+    let draft = extractMedicineText(raw)
+    if (draft.productionDate != produced || draft.expiryDate != expires) {
+        throw Exception("Date separation failed: ${raw}")
+    }
+    println("PASS separate production/expiry dates")
 }

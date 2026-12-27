@@ -191,6 +191,9 @@ public class EntryView {
                                     Text(item.status).fontSize(12).fontColor(statusColor(item))
                                 }.width(100.percent)
                                 Text("${item.category} · ${item.quantity}").fontSize(13).fontColor(Color(0x61766B)).width(100.percent)
+                                if (item.productionDate != "") {
+                                    Text("生产日期  ${item.productionDate}").fontSize(14).fontColor(Color(0x38584B)).width(100.percent)
+                                }
                                 Text("有效期至  ${item.expiryDate}").fontSize(14).fontColor(Color(0x38584B)).width(100.percent)
                                 if (viewModel.pendingDeleteId == item.id) {
                                     Text("确认移除这份药品？移除后无法撤销。")
@@ -262,6 +265,10 @@ public class EntryView {
                     TextPicker(range: viewModel.formCategoryOptions(), selected: viewModel.categoryIndex())
                         .height(150).width(100.percent).backgroundColor(Color(0xF1F5EF)).borderRadius(12)
                         .onChange({ value: String, _: UInt32 => viewModel.chooseFormCategory(value) })
+                    Text("生产日期（选填）").fontSize(13).fontColor(Color(0x38584B)).width(100.percent)
+                    TextInput(text: viewModel.productionDate, placeholder: "例如 2026-08-31；未标注可留空")
+                        .height(48).backgroundColor(Color(0xF1F5EF)).borderRadius(12)
+                        .onChange({ value: String => viewModel.productionDate = value; viewModel.confirmRecognition(false) })
                     Text("有效期至 *").fontSize(13).fontColor(Color(0x38584B)).width(100.percent)
                     TextInput(text: viewModel.expiryDate, placeholder: "请填写有效期，如 2027-08-31")
                         .height(48).backgroundColor(Color(0xF1F5EF)).borderRadius(12)

@@ -57,6 +57,7 @@ public class HomeViewModel {
     @Publish public var itemName: String = ""
     @Publish public var category: String = "其他药品"
     @Publish public var quantity: String = "1 盒"
+    @Publish public var productionDate: String = ""
     @Publish public var expiryDate: String = ""
     @Publish public var quantityAmount: String = "1"
     @Publish public var quantityUnit: String = "盒"
@@ -375,6 +376,7 @@ public class HomeViewModel {
         quantityUnit = "盒"
         amountOptions = defaultQuantityAmounts
         unitOptions = defaultQuantityUnits
+        productionDate = ""
         expiryDate = ""
         saveMessage = ""
         resetRecognition()
@@ -390,6 +392,7 @@ public class HomeViewModel {
         category = item.category
         configureQuantity(item.quantity)
         expiryDate = item.expiryDate
+        productionDate = item.productionDate
         saveMessage = ""
         resetRecognition()
     }
@@ -408,6 +411,7 @@ public class HomeViewModel {
             if (editingId == id) {
                 editingId = -1
                 itemName = ""
+                productionDate = ""
                 expiryDate = ""
                 category = "其他药品"
                 quantity = "1 盒"
@@ -443,10 +447,10 @@ public class HomeViewModel {
             saveMessage = "本机存储暂不可用，请刷新或重启应用后再保存"
             return
         }
-        let error = ItemRules().validationMessage(itemName, category, quantity, expiryDate)
+        let error = ItemRules().validationMessage(itemName, category, quantity, expiryDate, productionDate: productionDate)
         if (error != "") { saveMessage = error; return }
         if (hasRecognitionDraft && !recognitionConfirmed) {
-            saveMessage = "请先对照药盒核对名称、有效期和数量，并确认识别结果"
+            saveMessage = "请先对照药盒核对名称、生产日期、有效期和数量，并确认识别结果"
             return
         }
         isBusy = true
@@ -454,7 +458,7 @@ public class HomeViewModel {
         let date = expiration.normalizeDate(expiryDate)
         let id = if (editingId >= 0) { editingId } else { nextItemId() }
         let item = HouseholdItem(id, name, category.trimAscii(), quantity.trimAscii(), date,
-            expiration.statusForDate(date, expiration.today()))
+            expiration.statusForDate(date, expiration.today()), productionDate: expiration.normalizeDate(productionDate))
         let saved = if (editingId >= 0) { repository.update(item) } else { repository.insert(item) }
         if (saved) {
             let updated = editingId >= 0
@@ -486,6 +490,7 @@ public class HomeViewModel {
                 // A new photo is a new draft. Never combine fields from different packages.
                 itemName = result.name
                 expiryDate = result.expiryDate
+                productionDate = result.productionDate
                 photoUri = result.imageUri
                 photoReady = true
                 recognitionText = result.rawText

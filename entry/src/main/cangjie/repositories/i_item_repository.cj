@@ -30,7 +30,7 @@ public func normalizedItem(item: HouseholdItem, today: String): HouseholdItem {
     let normalized = dates.normalizeDate(item.expiryDate)
     HouseholdItem(item.id, item.name, item.category, item.quantity,
         if (normalized.isEmpty()) { item.expiryDate } else { normalized },
-        dates.statusForDate(item.expiryDate, today))
+        dates.statusForDate(item.expiryDate, today), productionDate: item.productionDate)
 }
 
 public func orderedItems(items: ArrayList<HouseholdItem>): ArrayList<HouseholdItem> {

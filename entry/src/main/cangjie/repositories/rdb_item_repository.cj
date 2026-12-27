@@ -30,6 +30,20 @@ public class RdbItemRepository <: IItemRepository {
             "meta_key TEXT PRIMARY KEY, " +
             "meta_value TEXT NOT NULL)")
 
+        // Inspect the schema so upgrading an existing installation retains all records.
+        let columns = rdb.querySql("PRAGMA table_info(household_items)")
+        var hasProductionDate = false
+        try {
+            var row: Int32 = 0
+            while (row < columns.rowCount) {
+                columns.goToNextRow()
+                if (columns.getString(1) == "production_date") { hasProductionDate = true }
+                row += 1
+            }
+        } finally { columns.close() }
+        if (!hasProductionDate) {
+            rdb.executeSql("ALTER TABLE household_items ADD COLUMN production_date TEXT NOT NULL DEFAULT ''")
+        }
     }
 
     public func listAll(): ArrayList<HouseholdItem> {
@@ -37,7 +51,7 @@ public class RdbItemRepository <: IItemRepository {
         let result = ArrayList<HouseholdItem>()
         try {
             let resultSet = store.querySql(
-                "SELECT id, name, category, quantity, expiry_date, status " +
+                "SELECT id, name, category, quantity, expiry_date, status, production_date " +
                 "FROM household_items ORDER BY expiry_date ASC, id ASC")
             try {
                 let rowCount = resultSet.rowCount
@@ -50,7 +64,7 @@ public class RdbItemRepository <: IItemRepository {
                         resultSet.getString(2),
                         resultSet.getString(3),
                         resultSet.getString(4),
-                        resultSet.getString(5)))
+                        resultSet.getString(5), productionDate: resultSet.getString(6)))
                     row = row + 1
                 }
             } finally {
@@ -68,14 +82,15 @@ public class RdbItemRepository <: IItemRepository {
         try {
             store.executeSql(
                 "INSERT INTO household_items " +
-                "(id, name, category, quantity, expiry_date, status) VALUES (?, ?, ?, ?, ?, ?)",
+                "(id, name, category, quantity, expiry_date, status, production_date) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 bindArgs: [
                     RelationalStoreValueType.Integer(item.id),
                     RelationalStoreValueType.StringValue(item.name.trimAscii()),
                     RelationalStoreValueType.StringValue(item.category.trimAscii()),
                     RelationalStoreValueType.StringValue(item.quantity.trimAscii()),
                     RelationalStoreValueType.StringValue(ExpirationService().normalizeDate(item.expiryDate)),
-                    RelationalStoreValueType.StringValue(ExpirationService().statusForDate(item.expiryDate, ExpirationService().today()))
+                    RelationalStoreValueType.StringValue(ExpirationService().statusForDate(item.expiryDate, ExpirationService().today())),
+                    RelationalStoreValueType.StringValue(ExpirationService().normalizeDate(item.productionDate))
                 ])
             return true
         } catch (e: Exception) {
@@ -102,7 +117,7 @@ public class RdbItemRepository <: IItemRepository {
     }
 
     private func validate(item: HouseholdItem): Bool {
-        errorMessage = ItemRules().validationMessage(item.name, item.category, item.quantity, item.expiryDate)
+        errorMessage = ItemRules().validationMessage(item.name, item.category, item.quantity, item.expiryDate, productionDate: item.productionDate)
         errorMessage.isEmpty()
     }
 
@@ -113,6 +128,7 @@ public class RdbItemRepository <: IItemRepository {
             values.add("name", RelationalStoreValueType.StringValue(item.name.trimAscii()))
             values.add("category", RelationalStoreValueType.StringValue(item.category.trimAscii()))
             values.add("quantity", RelationalStoreValueType.StringValue(item.quantity.trimAscii()))
+            values.add("production_date", RelationalStoreValueType.StringValue(ExpirationService().normalizeDate(item.productionDate)))
             values.add("expiry_date", RelationalStoreValueType.StringValue(ExpirationService().normalizeDate(item.expiryDate)))
             values.add("status", RelationalStoreValueType.StringValue(ExpirationService().statusForDate(item.expiryDate, ExpirationService().today())))
             let changed = store.update(values, RdbPredicates("household_items").equalTo("id", RelationalStoreValueType.Integer(item.id)))

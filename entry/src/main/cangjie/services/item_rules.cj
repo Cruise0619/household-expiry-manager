@@ -1,7 +1,7 @@
 package ohos_app_cangjie_entry.services
 
 public class ItemRules {
-    public func validationMessage(name: String, category: String, quantity: String, date: String): String {
+    public func validationMessage(name: String, category: String, quantity: String, date: String, productionDate!: String = ""): String {
         if (name.trimStart(" \t\r\n　").isEmpty()) { return "请输入药品名称" }
         if (name.toRuneArray().size > 80) { return "药品名称过长，请控制在 80 个字以内" }
         if (category.trimStart(" \t\r\n　").isEmpty() || category.size > 120) { return "请选择有效分类" }
@@ -40,6 +40,11 @@ public class ItemRules {
         }
         if (!hasUnit) { return "请填写数量单位，例如 1 盒或 0.5 瓶" }
         if (ExpirationService().normalizeDate(date).isEmpty()) { return "请输入有效日期，格式为 YYYY-MM-DD" }
+        if (!productionDate.trimAscii().isEmpty()) {
+            let produced = ExpirationService().normalizeDate(productionDate)
+            if (produced.isEmpty()) { return "请输入有效生产日期，格式为 YYYY-MM-DD" }
+            if (produced > ExpirationService().normalizeDate(date)) { return "生产日期不能晚于有效期至" }
+        }
         ""
     }
 }
