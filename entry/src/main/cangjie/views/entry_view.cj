@@ -222,23 +222,64 @@ public class EntryView {
 
     @Builder
     func entryPage() {
+        if (viewModel.localPhotoPickerOpen) {
+            Scroll {
+                Column(space: 16) {
+                    sectionHeading("选择本地照片", "选择已导入的药盒照片，预览后确认")
+                    Row(space: 12) {
+                        Button("返回录入").onClick({ _ => viewModel.localPhotoPickerOpen = false })
+                        Button("刷新照片").onClick({ _ => viewModel.openLocalPhotos() })
+                    }
+                    Text("这是已导入应用的本地照片，不是系统相册。电脑新增照片需先导入模拟器。")
+                        .fontSize(13).fontColor(Color(0x61766B)).width(100.percent)
+                    if (viewModel.localPhotoMessage != "") {
+                        Text(viewModel.localPhotoMessage).fontSize(14).fontColor(Color(0xA94427))
+                    }
+                    if (viewModel.localPhotos.size == 0) {
+                        Text("暂无照片，请先导入 JPG 或 PNG 图片，再点击刷新照片。")
+                            .fontSize(16).padding(24)
+                    }
+                    ForEach(viewModel.localPhotos, itemGenerator: { uri: String, index: Int64 =>
+                        Column(space: 8) {
+                            Image(uri).width(100.percent).height(170).objectFit(ImageFit.Contain)
+                            Button(if (viewModel.selectedLocalPhoto == uri) { "已选中照片 ${index + 1}" } else { "选择照片 ${index + 1}" })
+                                .backgroundColor(Color(0x176B55)).fontColor(Color.White)
+                                .onClick({ _ => viewModel.selectedLocalPhoto = uri })
+                        }.width(100.percent).padding(12).backgroundColor(Color.White).borderRadius(16)
+                    })
+                    if (viewModel.selectedLocalPhoto != "") {
+                        Text("确认后将通过电脑服务把所选照片发送给 DeepSeek，并清空原药品名称和日期后自动填写。识别结果请核对，空白字段需手动补全。")
+                            .fontSize(13).fontColor(Color(0x61766B))
+                        Button("使用照片并识别").width(100.percent).height(48)
+                            .backgroundColor(Color(0x176B55)).fontColor(Color.White)
+                            .onClick({ _ => viewModel.useLocalPhoto() })
+                    }
+                }.width(100.percent).padding(18)
+            }.width(100.percent).height(100.percent)
+        } else {
+            entryFormPage()
+        }
+    }
+
+    @Builder
+    func entryFormPage() {
         Scroll {
             Column(space: 14) {
-                sectionHeading(if (viewModel.editingId >= 0) { "更新药品信息" } else { "登记一份安心" }, "拍摄药盒辅助填写，或直接手动录入")
+                sectionHeading(if (viewModel.editingId >= 0) { "更新药品信息" } else { "登记一份安心" }, "选择药盒照片辅助填写，或直接手动录入")
                 if (viewModel.editingId >= 0) {
                     Button("取消编辑 · 新建登记").height(40).backgroundColor(Color(0xE5EDE8)).fontColor(Color(0x38584B))
                         .onClick({ _ => viewModel.cancelEdit() })
                 }
                 Column(space: 12) {
-                    Text("01  拍摄或选择药盒照片").fontSize(17).fontWeight(FontWeight.Bold).fontColor(Color(0x163C30)).width(100.percent)
+                    Text("01  选择药盒照片").fontSize(17).fontWeight(FontWeight.Bold).fontColor(Color(0x163C30)).width(100.percent)
                     Text("拍清药品名称与有效期，避免反光。它们通常在药盒不同侧面，请以实物为准。")
                         .fontSize(13).fontColor(Color(0x61766B)).width(100.percent)
                     Row(space: 10) {
-                        Button(if (viewModel.captureBusy) { "处理中…" } else { "拍照识别" })
+                        Button(if (viewModel.captureBusy) { "处理中…" } else { "选照片识别" })
                             .height(48).layoutWeight(1).fontSize(15).backgroundColor(Color(0x176B55))
                             .enabled(!viewModel.captureBusy)
                             .onClick({ _ => viewModel.recognizeMedicinePhoto() })
-                        Button("从相册选择").height(48).layoutWeight(1).fontSize(15)
+                        Button("本地照片").height(48).layoutWeight(1).fontSize(15)
                             .backgroundColor(Color(0xE5EDE8)).fontColor(Color(0x38584B))
                             .enabled(!viewModel.captureBusy)
                             .onClick({ _ => viewModel.chooseMedicinePhoto() })
@@ -408,7 +449,7 @@ public class EntryView {
                         if (viewModel.refreshMessage != "") { viewModel.refreshMessage } else { "重新读取本机数据并更新有效期状态" },
                         "refresh")
                     Divider().color(Color(0xEDF2EE)).strokeWidth(1)
-                    settingsRow("隐私与权限", "相机、相册和本机数据的处理方式", "privacy")
+                    settingsRow("隐私与权限", "照片识别、网络和本机数据的处理方式", "privacy")
                     Divider().color(Color(0xEDF2EE)).strokeWidth(1)
                     settingsRow("免责声明", "识别结果与用药信息仅供参考", "disclaimer")
                     Divider().color(Color(0xEDF2EE)).strokeWidth(1)
@@ -491,10 +532,10 @@ public class EntryView {
         Scroll {
             Column(space: 14) {
                 detailHeader("隐私与权限")
-                infoCard("本机数据", "药品记录和个人资料保存在本机应用沙箱。应用不申请网络权限，不上传这些数据。卸载应用或清除应用数据会删除记录。")
-                infoCard("相机与相册", "拍照和相册选择通过系统选择器按次完成，只获取你选中的一张图片。图片仅用于当次文字识别，不作为药品记录长期保存。")
-                infoCard("权限说明", "应用不申请持续的相册读取权限，也不在后台访问相机。识别结果需要你人工核对后才会写入医药箱。")
-                infoCard("删除与留存", "不再需要记录时，可在清单中逐条移除。卸载应用或清除应用数据会同时删除药品记录和个人资料。")
+                infoCard("本机数据", "药品记录和个人资料保存在本机应用沙箱。卸载应用或清除应用数据会删除记录。")
+                infoCard("照片与识别", "药品识别使用已导入应用的照片。用户确认后，所选照片会经电脑端服务发送给 DeepSeek 识别文字；识别结果只用于填写表单，需要人工核对后才会保存。")
+                infoCard("权限说明", "应用申请网络权限，仅用于访问电脑端识别服务。药品照片来自应用内已导入的图片，不申请持续的相机或相册读取权限；头像使用系统照片选择器按次选择。")
+                infoCard("删除与留存", "不再需要记录时，可在清单中逐条移除。卸载应用或清除应用数据会同时删除药品记录、个人资料和已导入的照片。")
             }.width(100.percent).padding(left: 18, right: 18, top: 8, bottom: 28)
         }.scrollBar(BarState.Off)
     }
@@ -518,7 +559,7 @@ public class EntryView {
                 detailHeader("关于应用")
                 infoCard("家庭医药箱", "一个本地优先的家庭药品有效期管理应用，帮助你登记药品、记录有效期并在临期或过期时及时检查。")
                 infoCard("版本与技术", "版本 1.0.0\nHarmonyOS 6.0.2(22) · Cangjie 1.1.0 · ArkUI\n数据存储：ArkData 关系型数据库（本机 SQLite）")
-                infoCard("网络与数据", "应用不申请网络权限，不提供云同步或云端备份。重要药品信息请另行留存。")
+                infoCard("网络与数据", "药品记录和个人资料保存在本机，不提供云同步或云端备份。药品识别需要电脑端服务联网，所选照片会发送给 DeepSeek；重要药品信息请另行留存。")
             }.width(100.percent).padding(left: 18, right: 18, top: 8, bottom: 28)
         }.scrollBar(BarState.Off)
     }

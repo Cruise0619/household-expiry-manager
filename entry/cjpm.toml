@@ -14,7 +14,7 @@
 
 [profile]
   [profile.build]
-    incremental = true
+    incremental = false
     lto = ""
     [profile.build.combined]
       ohos_app_cangjie_entry = "dynamic"

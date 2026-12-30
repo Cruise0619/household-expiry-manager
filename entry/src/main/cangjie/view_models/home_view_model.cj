@@ -73,6 +73,10 @@ public class HomeViewModel {
     @Publish public var pendingDeleteId: Int64 = -1
     @Publish public var isBusy: Bool = false
     @Publish public var captureBusy: Bool = false
+    @Publish public var localPhotoPickerOpen: Bool = false
+    @Publish public var localPhotos: Array<String> = []
+    @Publish public var selectedLocalPhoto: String = ""
+    @Publish public var localPhotoMessage: String = ""
     @Publish public var photoState: String = "拍清药品名称与有效期，也可以直接手动录入"
     @Publish public var photoReady: Bool = false
     @Publish public var photoUri: String = ""
@@ -474,8 +478,54 @@ public class HomeViewModel {
     }
 
     public func confirmRecognition(value: Bool): Unit { recognitionConfirmed = value }
-    public func recognizeMedicinePhoto(): Unit { capture(false) }
-    public func chooseMedicinePhoto(): Unit { capture(true) }
+    public func recognizeMedicinePhoto(): Unit { openLocalPhotos() }
+    public func chooseMedicinePhoto(): Unit { openLocalPhotos() }
+
+    public func openLocalPhotos(): Unit {
+        if (captureBusy) { return }
+        selectedLocalPhoto = ""
+        localPhotoMessage = ""
+        localPhotoPickerOpen = true
+        try { localPhotos = localMedicinePhotos() } catch (_: Exception) {
+            localPhotos = []
+            localPhotoMessage = "无法读取本地照片，请重新导入后刷新"
+        }
+    }
+
+    public func useLocalPhoto(): Unit {
+        if (captureBusy || selectedLocalPhoto == "") { return }
+        let selected = selectedLocalPhoto
+        localPhotoPickerOpen = false
+        captureBusy = true
+        photoUri = selected
+        photoReady = true
+        itemName = ""
+        productionDate = ""
+        expiryDate = ""
+        recognitionText = ""
+        recognitionWarning = ""
+        recognitionConfirmed = false
+        hasRecognitionDraft = false
+        photoState = "正在通过电脑服务上传所选照片至 DeepSeek 并识别…"
+        try {
+            recognizeLocalMedicinePhoto(selected, { result =>
+                captureBusy = false
+                photoState = result.message
+                if (result.status == "success") {
+                    // Preserve anything the user entered while the network request ran.
+                    if (itemName == "") { itemName = result.name }
+                    if (productionDate == "") { productionDate = result.productionDate }
+                    if (expiryDate == "") { expiryDate = result.expiryDate }
+                    recognitionText = result.rawText
+                    recognitionWarning = result.warning
+                    hasRecognitionDraft = true
+                }
+            })
+        } catch (_: Exception) {
+            captureBusy = false
+            photoState = "识别暂不可用，照片已保留，可对照照片手动填写"
+        }
+    }
 
     private func capture(fromAlbum: Bool): Unit {
         if (captureBusy || isBusy) { return }
@@ -483,7 +533,7 @@ public class HomeViewModel {
         recognitionConfirmed = false
         saveMessage = ""
         photoState = "请完成照片选择，随后在本机识别文字…"
-        captureMedicinePhoto(fromAlbum, { result =>
+        captureMedicineDirect(fromAlbum, { result =>
             captureBusy = false
             photoState = result.message
             if (result.status == "success") {

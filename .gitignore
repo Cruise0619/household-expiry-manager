@@ -22,3 +22,5 @@
 /tests/**/*.cjo
 /tests/**/*.a
 /artifacts/
+__pycache__/
+*.pyc
