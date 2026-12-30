@@ -1,4 +1,4 @@
-package ohos_app_cangjie_entry.services
+package ohos_app_cangjie_common_library.services
 
 import std.time.DateTime
 import std.time.Month

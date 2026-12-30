@@ -1,6 +1,6 @@
-package ohos_app_cangjie_entry.repositories
+package ohos_app_cangjie_common_library.repositories
 import std.collection.ArrayList
-import ohos_app_cangjie_entry.models.HouseholdItem
+import ohos_app_cangjie_common_library.models.HouseholdItem
 
 func check(condition: Bool, label: String): Unit {
     if (!condition) { throw Exception("FAILED: ${label}") }

@@ -11,6 +11,8 @@
   version = "1.0.0"
 
 [dependencies]
+  [dependencies.ohos_app_cangjie_common_library]
+    path = "${common_library}"
 
 [profile]
   [profile.build]

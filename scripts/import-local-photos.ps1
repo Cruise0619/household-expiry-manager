@@ -22,4 +22,4 @@ foreach ($photo in $photos) {
     $name = (Get-FileHash -LiteralPath $photo.FullName -Algorithm SHA256).Hash.ToLowerInvariant() + $photo.Extension.ToLowerInvariant()
     Invoke-HdcChecked -Arguments @('file', 'send', '-b', $bundle, $photo.FullName, "$destination/$name")
 }
-Write-Output "Imported $($photos.Count) photos. Open Local Photos in the app and tap Refresh."
+Write-Output "Imported $($photos.Count) photos. Open Local Photos (medicine OCR) or Profile > 从本机已导入照片选择 (avatar) and tap 刷新照片."

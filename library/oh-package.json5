@@ -1,0 +1,11 @@
+{
+  "name": "common_library",
+  "version": "1.0.0",
+  "description": "Household expiry manager business library.",
+  "main": "",
+  "author": "Cangjie Cup Team",
+  "types": "./Index.d.ets",
+  "license": "MIT",
+  "dependencies": {
+  }
+}

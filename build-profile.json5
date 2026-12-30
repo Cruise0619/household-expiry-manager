@@ -39,16 +39,8 @@
       ]
     },
     {
-      "name": "avatar_picker",
-      "srcPath": "./avatar_picker",
-      "targets": [
-        {
-          "name": "default",
-          "applyToProducts": [
-            "default"
-          ]
-        }
-      ]
+      "name": "library",
+      "srcPath": "./library"
     }
   ]
 }

@@ -1,4 +1,4 @@
-package ohos_app_cangjie_entry.services
+package ohos_app_cangjie_common_library.services
 
 func checkText(raw: String, name: String, date: String, label: String): Unit {
     let draft = extractMedicineText(raw)
@@ -24,6 +24,10 @@ main(): Int64 {
     checkText("有效期至:03/04/2028", "", "", "ambiguous locale date")
     checkText("通用名称:甲\n通用名称:甲\n有效期至:2028-2-29\n有效期至:2028-02-29", "甲", "2028-02-29", "duplicate evidence")
     checkText("", "", "", "empty OCR")
+    checkText("药品名称：复方对乙酰氨基酚片(Ⅱ)\n有效期至：2028-11-21",
+        "复方对乙酰氨基酚片(Ⅱ)", "2028-11-21", "merge name and expiry from two photos")
+    checkText("药品名称：甲\n药品名称：乙\n有效期至：2028-11-21", "", "2028-11-21",
+        "conflicting names across photos")
     checkDates("生产日期:2026年8月31日\n有效期至:2028/08/31", "2026-08-31", "2028-08-31")
     checkDates("MFG:20260831\nEXP:20280831", "2026-08-31", "2028-08-31")
     checkDates("生产时间:2026.08.31\n过期日期:2028-08-31", "2026-08-31", "2028-08-31")

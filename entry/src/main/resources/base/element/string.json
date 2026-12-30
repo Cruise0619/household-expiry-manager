@@ -1,1 +1,20 @@
-{"string":[{"name":"module_desc","value":"家庭药品保质期管理"},{"name":"EntryAbility_desc","value":"家庭医药箱主页面"},{"name":"EntryAbility_label","value":"家庭医药箱"}]}
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "家庭药品保质期管理"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "家庭医药箱主页面"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "家庭医药箱"
+    },
+    {
+      "name": "read_image_reason",
+      "value": "用于从系统相册选择头像照片"
+    }
+  ]
+}
